@@ -59,7 +59,9 @@ configuration (factor III), not of code – both drivers are in the image:
 - **Default: H2 in memory.** The database lives inside the process. The
   instance is stateful, just like the FastAPI backend: the list is gone after a
   restart, and every instance has its own list.
-- **PostgreSQL**, when the datasource is set from outside:
+- **PostgreSQL** with the profile `postgres`. It only sets the URL
+  (`jdbc:postgresql://db:5432/shopping`); username and password come from the
+  environment:
 
 ```bash
 docker network create shopping-db
@@ -68,16 +70,17 @@ docker run -d --name db --network shopping-db \
   postgres:18
 docker build -t shopping-backend-spring code/backend-spring
 docker run -d --name backend-spring --network shopping-db -p 8000:8000 \
-  -e SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/shopping \
+  -e SPRING_PROFILES_ACTIVE=postgres \
   -e SPRING_DATASOURCE_USERNAME=shopping \
   -e SPRING_DATASOURCE_PASSWORD=shopping \
   shopping-backend-spring
 ```
 
-Without the three `-e` lines the same image runs with H2. The defaults are in
-`src/main/resources/application.properties`; Spring maps an environment
-variable such as `SPRING_DATASOURCE_URL` to the property
-`spring.datasource.url`. The table is created from `schema.sql` at startup.
+Without the `-e` lines the same image runs with H2. The defaults are in
+`src/main/resources/application.properties`, the profile in
+`application-postgres.properties`. Spring maps every environment variable to a
+property – `SPRING_DATASOURCE_URL` would point the profile to another database
+server. The table is created from `schema.sql` at startup.
 
 The `Dockerfile` has two stages: Maven builds the jar, the final image only
 contains the Java runtime and the jar. No local Java or Maven is needed.
@@ -92,7 +95,7 @@ docker compose -f compose-spring.yaml up -d --scale backend=4
 
 All instances show the same list, a killed instance comes back with it, and
 the data is in the volume `db-data`, so it also survives `docker compose down`
-(`down -v` removes it). Remove the three `SPRING_DATASOURCE_*` lines and every
+(`down -v` removes it). Set `SPRING_PROFILES_ACTIVE: default` and every
 instance has its own list in H2 again.
 
 [TWELVE-FACTOR.md](TWELVE-FACTOR.md) goes through the twelve factors on this

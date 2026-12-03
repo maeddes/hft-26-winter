@@ -30,9 +30,9 @@ services:
     deploy:
       replicas: 2
     restart: on-failure
-    # Remove these three lines and the backend uses H2 in memory instead
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/shopping
+      # postgres: the database below – default: H2 in memory, inside each instance
+      SPRING_PROFILES_ACTIVE: postgres
       SPRING_DATASOURCE_USERNAME: shopping
       SPRING_DATASOURCE_PASSWORD: shopping
     depends_on:

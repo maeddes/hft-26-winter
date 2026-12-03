@@ -81,19 +81,14 @@ is built, versioned and deployed on its own.
   third-party libraries it manages – `pom.xml` itself names none.
 - **Docker:** the base image declares the system level too – `python:3.12-slim`,
   `eclipse-temurin:25-jre`. Every container has its own dependencies; there is
-  no virtualenv and no system-wide Java to keep in sync. The images contain
-  nothing that is not declared: no `curl`, no `ping` – that is what the
-  [toolbox](toolbox/) is for.
+  no virtualenv and no system-wide Java to keep in sync.
 
 **See it**
 
 ```bash
 docker compose exec frontend pip freeze
 docker compose exec backend java -version
-docker compose exec backend curl localhost:8000/hello
 ```
-
-The last command fails – `curl` is not in the image.
 
 **Falls short:** `Flask>=3.0,<4.0` is a range. A build today and a build in
 three months can get different versions – declared, but not reproducible. A lock
@@ -108,27 +103,38 @@ the same tag; only a digest (`postgres:18@sha256:…`) is fixed.
   for local development.
 - **Spring Boot:**
   [`application.properties`](backend-spring/src/main/resources/application.properties)
-  holds the defaults (H2 in memory). Spring maps environment variables to
-  properties: `SPRING_DATASOURCE_URL` overrides `spring.datasource.url`. The
-  same jar runs with H2 or PostgreSQL – no rebuild, no code change. There is
-  deliberately no Spring profile (`application-prod.properties`): twelve-factor
-  warns against config grouped into named environments.
+  holds the defaults (H2 in memory). The profile `postgres` switches to
+  PostgreSQL:
+  [`application-postgres.properties`](backend-spring/src/main/resources/application-postgres.properties)
+  contains only the URL. `SPRING_PROFILES_ACTIVE=postgres` activates it – the
+  same jar runs with H2 or PostgreSQL, no rebuild, no code change.
+- **Spring Boot, environment variables:** Spring maps every environment
+  variable to a property – `SPRING_DATASOURCE_PASSWORD` sets
+  `spring.datasource.password`, `SPRING_DATASOURCE_URL` would override the URL
+  of the profile. Username and password are never in a properties file.
+- **Profiles and twelve-factor:** the profile is named after the backing
+  service, not after an environment. Twelve-factor warns against config grouped
+  into environments such as `dev`, `test` and `prod` – with every new deploy,
+  there is one more group to maintain.
 - **Compose:** the `environment:` blocks set `BACKEND_URL`,
-  `SPRING_DATASOURCE_*` and `POSTGRES_*`. Traefik is configured entirely by
-  command-line flags and by labels on the backend – no config file.
+  `SPRING_PROFILES_ACTIVE`, `SPRING_DATASOURCE_*` and `POSTGRES_*`. Traefik is
+  configured entirely by command-line flags and by labels on the backend – no
+  config file.
 
 **See it**
 
 ```bash
 docker compose config
 docker compose exec backend env
+docker compose logs backend | grep "profile is active"
 curl localhost:8000/hello
 ```
 
 `docker compose config` shows the configuration as Compose resolves it.
-`/hello` names the database in use: `PostgreSQL`. Remove the three
-`SPRING_DATASOURCE_*` lines in `compose-spring.yaml`, run
-`docker compose up -d` again – and it says `H2`.
+`/hello` names the database in use: `PostgreSQL`. Set
+`SPRING_PROFILES_ACTIVE: default` in `compose-spring.yaml`, run
+`docker compose up -d` again – the backends are recreated, the log says
+`The following 1 profile is active: "default"`, and `/hello` says `H2`.
 
 **Falls short:** the litmus test of twelve-factor – *could the codebase be made
 open source at any moment without exposing credentials?* This repository *is*
@@ -184,6 +190,12 @@ only has `build:` – the images are called `shopping-backend` and
 back to? An image with a version (`image: …:v2`, see
 [`compose-build-image.yaml`](compose-build-image.yaml)) pushed to a registry
 is a release you can name.
+
+This factor is about versioning and CI/CD: a pipeline builds an image once,
+gives it a version, and deploys that same image with the configuration of each
+environment. The setup is prepared for it – Dockerfiles, configuration kept
+apart from the image – but there is no registry and no pipeline in this
+example yet, so it cannot be shown here.
 
 ## VI. Processes – execute the app as one or more stateless processes
 
@@ -347,7 +359,7 @@ migrations in order, once, and remember what has been applied.
 |---|---|---|
 | I Codebase | Git, one repository, many deploys | several apps in one repository |
 | II Dependencies | `requirements.txt`, `pom.xml`, base image | version ranges, moving image tags |
-| III Config | environment variables, no profiles | password in the public repository |
+| III Config | environment variables, profile named after the backing service | password in the public repository |
 | IV Backing services | database and backend by URL | H2 runs inside the process |
 | V Build, release, run | build images, add config, run | no versioned release |
 | VI Processes | stateless with PostgreSQL | FastAPI and H2 hold state; random secret key |
