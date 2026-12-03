@@ -1,0 +1,40 @@
+name: shopping
+
+# Both backends carry the same labels – Traefik puts all their containers
+# into one load balancer, no matter which service they belong to.
+x-backend-labels: &backend-labels
+  - traefik.enable=true
+  - traefik.http.routers.backend.rule=PathPrefix(`/`)
+  - traefik.http.services.backend.loadbalancer.server.port=8000
+
+services:
+  proxy:
+    image: traefik:v3.6
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --api.insecure=true
+    ports:
+      - "8000:80"
+      - "8080:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+  backend-python:
+    build: ./backend-fastapi
+    deploy:
+      replicas: 2
+    labels: *backend-labels
+  backend-spring:
+    build: ./backend-spring
+    deploy:
+      replicas: 0
+    labels: *backend-labels
+  frontend:
+    build: ./frontend-flask
+    ports:
+      - "5000:5000"
+    environment:
+      BACKEND_URL: http://proxy:80
+    depends_on:
+      - proxy

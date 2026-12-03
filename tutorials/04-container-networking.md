@@ -840,7 +840,7 @@ curl -s localhost:5000 | grep -o 'item-name">[^<]*'
 > item-name">apples
 > ```
 
-Only the apples – the kiwis from section 3 lived in the memory of the old backend container. More on that in [08 – State](08-state.md).
+Only the apples – the kiwis from section 3 lived in the memory of the old backend container. More on that in [09 – State](09-state.md).
 
 The request went from your machine to the frontend, and from the frontend through `shop-net` to the backend – which nobody outside can reach. This is the usual setup: only the part users talk to is published.
 

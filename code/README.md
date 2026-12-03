@@ -98,6 +98,11 @@ the data is in the volume `db-data`, so it also survives `docker compose down`
 (`down -v` removes it). Set `SPRING_PROFILES_ACTIVE: default` and every
 instance has its own list in H2 again.
 
+`compose-rolling.yaml` runs both backends side by side behind Traefik – the
+Python one with two instances, the Spring Boot one with none. Scaling one up
+and the other down replaces the backend while it runs: a rolling update, see
+[tutorial 08](../tutorials/08-rolling-update.md).
+
 [TWELVE-FACTOR.md](TWELVE-FACTOR.md) goes through the twelve factors on this
 setup – in the Python code, the Spring Boot code and the Docker / Compose
 files, with commands to see each one and where the example falls short.

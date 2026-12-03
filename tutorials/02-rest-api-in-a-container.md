@@ -829,7 +829,7 @@ curl localhost:8000/shopping-list
 > []
 > ```
 
-The kiwis are gone. Keeping data across crashes needs storage outside the container – see [08 – State](08-state.md).
+The kiwis are gone. Keeping data across crashes needs storage outside the container – see [09 – State](09-state.md).
 
 `on-failure` only reacts to exit codes other than 0. A process that ends with `exit(0)` counts as finished, not as failed – that is why `/kill` uses `os._exit(1)`.
 
@@ -857,7 +857,7 @@ docker images
 cd ..
 ```
 
-Keep the `shopping-api` folder – [08 – State](08-state.md) builds on it.
+Keep the `shopping-api` folder – [09 – State](09-state.md) builds on it.
 
 ## 13. Overview
 

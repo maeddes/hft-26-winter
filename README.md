@@ -30,7 +30,8 @@ Step-by-step walkthroughs to try things yourself, one command at a time:
 5. [Cleaning Up](tutorials/05-cleaning-up.md) – removing containers, images, networks, volumes and build cache
 6. [Docker Compose](tutorials/06-docker-compose.md) – the frontend/backend setup by hand and with Compose
 7. [Scaling](tutorials/07-scaling.md) – a load balancer between frontend and backend, several backend instances
-8. [State](tutorials/08-state.md) – the in-memory problem, a database and a volume (draft)
+8. [Rolling Update](tutorials/08-rolling-update.md) – a multi-stage build, and switching from the Python to the Spring Boot backend while it runs
+9. [State](tutorials/09-state.md) – the in-memory problem, a database and a volume (draft)
 
 ## 2026-Oct-16 Kick-off: Why Distributed Systems?
 

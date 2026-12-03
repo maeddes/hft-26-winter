@@ -386,7 +386,7 @@ for i in 1 2 3 4 5 6; do curl -s localhost:8000/shopping-list; echo; done
 
 If the crash hit the instance with the apples, they are gone everywhere – even though the instance came back: a restart brings back the process, not its memory. (If you still see them, kill again.)
 
-Scaling and restarting only work for instances that share no state. As soon as the instances have to share the shopping list, they have to agree on it – and the question is what happens when they cannot reach each other. That is the **CAP theorem**, and keeping the data outside the instances is the topic of [08 – State](08-state.md).
+Scaling and restarting only work for instances that share no state. As soon as the instances have to share the shopping list, they have to agree on it – and the question is what happens when they cannot reach each other. That is the **CAP theorem**, and keeping the data outside the instances is the topic of [09 – State](09-state.md).
 
 Stop the loop in the second terminal with **Ctrl+C**.
 
@@ -422,4 +422,4 @@ cd ..
 | `restart: on-failure` | Docker restarts a crashed container – same container, new process |
 | `docker inspect --format '{{.Name}} {{.RestartCount}}' <ids>` | how often each container was restarted |
 
-Next: [08 – State](08-state.md)
+Next: [08 – Rolling Update](08-rolling-update.md)

@@ -15,7 +15,7 @@ Prepared after 2026-Nov-20. No session on Nov-27 (Studienprojekt). Start at the 
 4. **Last year's PVL examples and suggestions** – announced on Nov-13, not done yet. Start the PVL.
 5. If there is time: **REST** – the slides were shared but not covered; fits with renaming `/shopping-list` (Nov-13 idea). Look at the slide notes in LEARNINGS first.
 
-Before class: decide how the database gets into `code/` – until now the rule was "no database in the backend yet". Rework [tutorial 08](tutorials/08-state.md) accordingly (still a draft on `shopping-api`). Test in a fresh codespace.
+Before class: decide how the database gets into `code/` – until now the rule was "no database in the backend yet". Rework [tutorial 09](tutorials/09-state.md) accordingly (still a draft on `shopping-api`). Test in a fresh codespace.
 
 ## Promised in class
 
