@@ -95,6 +95,10 @@ the data is in the volume `db-data`, so it also survives `docker compose down`
 (`down -v` removes it). Remove the three `SPRING_DATASOURCE_*` lines and every
 instance has its own list in H2 again.
 
+[TWELVE-FACTOR.md](TWELVE-FACTOR.md) goes through the twelve factors on this
+setup – in the Python code, the Spring Boot code and the Docker / Compose
+files, with commands to see each one and where the example falls short.
+
 ## Toolbox
 
 `toolbox/` is a small image (about 28 MB) with `bash`, `curl`, `ping`,
