@@ -46,6 +46,55 @@ docker run --rm --name shopping-frontend --network shopping-demo \
 Open port 5000 for the web UI. The UI supports adding, updating, and deleting
 items, and its “Check backend” link displays the backend hostname.
 
+## Spring Boot backend
+
+`backend-spring/` is the same backend in Java with Spring Boot: the same
+endpoints, the same JSON, port 8000. It can replace the FastAPI backend behind
+the frontend and the load balancer without changing either of them. `/hello`
+also returns the database it uses.
+
+The items are stored through JPA in a database. Which one is a matter of
+configuration (factor III), not of code – both drivers are in the image:
+
+- **Default: H2 in memory.** The database lives inside the process. The
+  instance is stateful, just like the FastAPI backend: the list is gone after a
+  restart, and every instance has its own list.
+- **PostgreSQL**, when the datasource is set from outside:
+
+```bash
+docker network create shopping-db
+docker run -d --name db --network shopping-db \
+  -e POSTGRES_DB=shopping -e POSTGRES_USER=shopping -e POSTGRES_PASSWORD=shopping \
+  postgres:18
+docker build -t shopping-backend-spring code/backend-spring
+docker run -d --name backend-spring --network shopping-db -p 8000:8000 \
+  -e SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/shopping \
+  -e SPRING_DATASOURCE_USERNAME=shopping \
+  -e SPRING_DATASOURCE_PASSWORD=shopping \
+  shopping-backend-spring
+```
+
+Without the three `-e` lines the same image runs with H2. The defaults are in
+`src/main/resources/application.properties`; Spring maps an environment
+variable such as `SPRING_DATASOURCE_URL` to the property
+`spring.datasource.url`. The table is created from `schema.sql` at startup.
+
+The `Dockerfile` has two stages: Maven builds the jar, the final image only
+contains the Java runtime and the jar. No local Java or Maven is needed.
+
+`compose-spring.yaml` is `compose-lb.yaml` with this backend, a PostgreSQL
+database and `restart: on-failure` – same ports, same project name:
+
+```bash
+docker compose -f compose-spring.yaml up -d --build
+docker compose -f compose-spring.yaml up -d --scale backend=4
+```
+
+All instances show the same list, a killed instance comes back with it, and
+the data is in the volume `db-data`, so it also survives `docker compose down`
+(`down -v` removes it). Remove the three `SPRING_DATASOURCE_*` lines and every
+instance has its own list in H2 again.
+
 ## Toolbox
 
 `toolbox/` is a small image (about 28 MB) with `bash`, `curl`, `ping`,

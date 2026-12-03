@@ -1,0 +1,56 @@
+name: shopping
+
+services:
+  proxy:
+    image: traefik:v3.6
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --api.insecure=true
+    ports:
+      - "8000:80"
+      - "8080:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: shopping
+      POSTGRES_USER: shopping
+      POSTGRES_PASSWORD: shopping
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shopping"]
+      interval: 2s
+      retries: 20
+  backend:
+    build: ./backend-spring
+    deploy:
+      replicas: 2
+    restart: on-failure
+    # Remove these three lines and the backend uses H2 in memory instead
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/shopping
+      SPRING_DATASOURCE_USERNAME: shopping
+      SPRING_DATASOURCE_PASSWORD: shopping
+    depends_on:
+      db:
+        condition: service_healthy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.backend.rule=PathPrefix(`/`)
+      - traefik.http.services.backend.loadbalancer.server.port=8000
+  frontend:
+    build: ./frontend-flask
+    ports:
+      - "5000:5000"
+    environment:
+      BACKEND_URL: http://proxy:80
+    depends_on:
+      - proxy
+      - backend
+
+volumes:
+  db-data:
