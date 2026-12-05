@@ -33,6 +33,8 @@ Step-by-step walkthroughs to try things yourself, one command at a time:
 8. [Rolling Update](tutorials/08-rolling-update.md) – a multi-stage build, and switching from the Python to the Spring Boot backend while it runs
 9. [State](tutorials/09-state.md) – the in-memory problem, a database and a volume (draft)
 
+If Docker misbehaves – in a codespace or on your machine: [When Docker Misbehaves](tutorials/docker-troubleshooting.md), starting with `tutorials/scripts/docker-check.sh`.
+
 ## 2026-Oct-16 Kick-off: Why Distributed Systems?
 
 ### Brainstorming: Modern Software Architecture / Distributed Systems

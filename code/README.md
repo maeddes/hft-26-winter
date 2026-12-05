@@ -86,10 +86,13 @@ The `Dockerfile` has two stages: Maven builds the jar, the final image only
 contains the Java runtime and the jar. No local Java or Maven is needed.
 
 `compose-spring.yaml` is `compose-lb.yaml` with this backend, a PostgreSQL
-database and `restart: on-failure` – same ports, same project name:
+database and `restart: on-failure` – same ports, same project name. The backend
+image has its own name, `shopping-backend-spring`, and `pull_policy: build`:
+without the name it would be `shopping-backend`, like the FastAPI image, and
+Compose would start whichever of the two already exists.
 
 ```bash
-docker compose -f compose-spring.yaml up -d --build
+docker compose -f compose-spring.yaml up -d
 docker compose -f compose-spring.yaml up -d --scale backend=4
 ```
 

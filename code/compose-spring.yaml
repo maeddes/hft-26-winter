@@ -27,6 +27,10 @@ services:
       retries: 20
   backend:
     build: ./backend-spring
+    # own name: without it the image would be shopping-backend, like the FastAPI one
+    image: shopping-backend-spring
+    # always build, never try to pull this name from Docker Hub
+    pull_policy: build
     deploy:
       replicas: 2
     restart: on-failure

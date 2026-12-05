@@ -8,7 +8,7 @@ Prepared after 2026-Dec-04. The date is assumed (next Friday) – it was not ann
    - Why the demo ran Python: with `build:` only, Compose builds only if the image is missing – and `shopping-backend` already existed
    - A second POST of the same item returns `409`, it is not added up
    - Testing on H2 and running on PostgreSQL is what factor X warns against
-2. **Before class: fix `compose-spring.yaml`** – own image name for the Spring backend (idea in LEARNINGS), test in a fresh codespace. Then the demo from Dec-04 works without a prune.
+2. **Before class: test `compose-spring.yaml` in a fresh codespace** – the Spring backend now has its own image name (`shopping-backend-spring`, `pull_policy: build`), so the demo from Dec-04 works without a prune. Worth showing: the same mix-up is gone. Run `tutorials/scripts/docker-check.sh` there, and once `--restart` – it is not tested in a real codespace yet.
 3. **Tutorial 08 live** – rolling switch from Python to Spring behind the running proxy, `Bad Gateway` first, then the healthcheck. It picks up exactly the readiness question from Dec-04.
 4. **PVL** – put the description for this semester into the repository (promised), look at the spreadsheet: who has no team or topic yet, which topics overlap, mark the first ones green.
 5. **CAP for real** – the backend now has a database, so two replicas and a cut network become possible (idea in LEARNINGS, Nov-20).

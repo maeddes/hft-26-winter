@@ -181,13 +181,13 @@ state is *not* moved out.
 ```bash
 docker compose build
 docker images
-docker history shopping-backend
+docker history shopping-backend-spring
 ```
 
-**Falls short:** there is no release with an identity. `compose-spring.yaml`
-only has `build:` – the images are called `shopping-backend` and
-`shopping-frontend`, tag `latest`. Which version is running, and what to roll
-back to? An image with a version (`image: …:v2`, see
+**Falls short:** there is no release with an identity. The images are called
+`shopping-backend-spring` and `shopping-frontend`, tag `latest`, and
+`pull_policy: build` rebuilds the backend on every `up`. Which version is
+running, and what to roll back to? An image with a version (`image: …:v2`, see
 [`compose-build-image.yaml`](compose-build-image.yaml)) pushed to a registry
 is a release you can name.
 
