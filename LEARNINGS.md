@@ -5,13 +5,41 @@ Corrections and ideas collected after each session: what was imprecise, outdated
 - [x] addressed in class
 - [ ] not yet addressed (or only published here)
 
+## 2026-Dec-04
+
+### Corrections
+
+- [ ] **Why the demo ran Python instead of Spring:** "The build part will then always try to build the image in the first place." It doesn't. With `build:` and no `image:`, Compose builds only if the image is missing (`--build` forces a rebuild). The image is named `<project>-<service>`. In `compose-spring.yaml` that is `shopping-backend`, the same name as the FastAPI image from `compose.yaml` and `compose-lb.yaml`. Compose found an image with that name and started uvicorn. The prune only fixed it because it removed the old image. To fix in `code/`: give the Spring image its own name.
+- [ ] **A second POST is not added up:** "you can't put in kiwis twice. If you do that, it's just going to sum it up." The backend answers `409 Conflict` ("Item already exists"), like the FastAPI backend. Changing the amount is a `PUT`.
+- [ ] **The profile is set in the Compose file, not the Dockerfile:** "basically in the Docker file, we say, okay, take this Postgres profile." The Dockerfile has no profile. `SPRING_PROFILES_ACTIVE: postgres` sits in the `environment:` block of `compose-spring.yaml`. That is the point of factor III: one image for both cases.
+- [ ] **No MySQL in the image:** "you're going to talk to a Postgres database, or you're going to talk to a MySQL database, or … in-memory". The jar contains only the H2 and PostgreSQL drivers. MySQL would need another dependency and a rebuild. In part 3 it was "today integrating a MySQL", but it was PostgreSQL.
+- [ ] **Python can switch databases by configuration too:** "This is something that Python cannot do out of the box in the same way." With SQLAlchemy and a `DATABASE_URL` from the environment, `sqlite://` vs. `postgresql://…` is configuration only. Spring adds profiles and auto-configuration on top, which is convenient but not unique.
+- [ ] **Testing on H2, running on Postgres is what factor X warns against:** "good enough if I do that against an in-memory database … and if I go to the next stage, I just switch the profile." The twelve-factor text names exactly this case (SQLite locally, PostgreSQL in production) as a parity gap: SQL dialects, types and locking differ. The usual answer is Testcontainers, a real PostgreSQL in a container for each test run.
+- [ ] **Factor V applies to Python as well:** "Again, in Python, you don't really need it." Multi-stage is not needed for Python. Build, release, run is: the image is the build, image plus configuration is the release, the container is the run. A multi-stage build happens entirely *inside* the build stage (see also Nov-20, build vs. release).
+- [ ] **"Always built the same way" holds only with pinned tags:** "you can ensure the code will always be built with the same image, with the same version". `maven:3.9-eclipse-temurin-25` and `eclipse-temurin:25-jre` are floating tags that move with every patch release. That was the lesson of the broken tracing PVL in part 3, too. Pin a digest or a full version if it has to be the same build.
+- [ ] **Port binding is about the self-contained app:** "This one has SQL." PostgreSQL speaks its own wire protocol on port 5432, and SQL is the language carried inside it. The factor's core is that the app brings its own web server and exports HTTP by binding a port, instead of being deployed into an Apache or Tomcat that someone else runs. File system vs. network is a side point.
+- [ ] **The Bad Gateways also show on a fast machine:** "If I do it on my normal machine, you wouldn't see it." While writing tutorial 08 on a Mac, Spring took about 2 s to become ready and the request loop showed `Bad Gateway` every time. The codespace only makes the window bigger.
+- [ ] **Partitioning again:** "as soon as we … have two backend components, we have this partitioning." Same as Nov-20. Two instances are the precondition. A partition is the broken network between them.
+- [ ] **PVL is Prüfungs*vor*leistung:** "Prüfungsvorbereitungsleistung, so it's like your exam preparation". It is the prerequisite for being admitted to the exam, not a preparation deliverable.
+
+### Ideas to go deeper
+
+- [ ] **`compose-spring.yaml`: own image name** (`image: shopping-backend-spring`, plus `pull_policy: build` if it should always build). This prevents today's mix-up and also shows how `build:` and `image:` work together (tutorial 06, section 6).
+- [ ] **Readiness and `depends_on`, shown in the code:** asked in class but not shown. `compose-spring.yaml` already waits for the database with `pg_isready` and `condition: service_healthy`. Tutorial 08, section 8 does the same for the backends, and Traefik then ignores instances that are not healthy.
+- [ ] **Show tutorial 08:** rolling switch from Python to Spring behind the running proxy, first with `Bad Gateway`, then with a healthcheck. Today's scale-up errors are exactly its starting point.
+- [ ] **One error on scale-down** (seen in class: "we had one error"): requests already on their way to a stopping instance. Graceful shutdown on SIGTERM (Spring: `server.shutdown=graceful`, the default since Boot 3.4) and deregistering from the load balancer first, as Kubernetes does with a `preStop` hook.
+- [ ] **PVL checklist from the examples:** push images to a registry and reference them with `image:` next to `build:`; no `latest` base images; list the ports to open in the README; a small architecture sketch. All three examples used `build:` only.
+- [ ] **Codespace out of disk space** (twice today): `docker system df` shows what uses the space. `prune-all.sh` clears everything. Worth a sentence for the PVL phase, when students clone several projects.
+- [ ] **No matriculation numbers in public repositories:** said in class for last year's README ("you don't need to write your full name or student ID"). Worth putting into the PVL description.
+- [ ] **Uneven round robin had a simple cause:** two request loops ran at the same time, as explained in class. A good small exercise: predict the pattern for two loops and two instances.
+
 ## 2026-Nov-20
 
 ### Corrections
 
 - [ ] **The P in CAP is partition *tolerance*, not partitioning:** "CAP stands for consistency, availability, and partitioning", "if we scale into multiple instances, then we have partitioning". A partition is a broken network between nodes – messages get lost – not the fact that there are several instances. Several instances are the precondition; the partition is the failure. In a distributed system partitions cannot be ruled out, so P is not a choice: *during* a partition, a system chooses between C and A. This is what the quote on your own slide 7 says (Brewer, 2012).
 - [ ] **The bank is CP, not AP:** consistency first, transactions one after the other, availability is the price – "this would be an example for, let's say, AP". The description was right, the label wrong: that is **CP**. DNS was correctly the AP example.
-- [ ] **"Two out of three at a given point in time"** – and slide 8, "Choose 2" – is exactly the misunderstanding Brewer warns about on slide 7. Without a partition, there is no trade-off between C and A. (PACELC extends this: *else*, between latency and consistency.)
+- [x] **"Two out of three at a given point in time"** – and slide 8, "Choose 2" – is exactly the misunderstanding Brewer warns about on slide 7. Without a partition, there is no trade-off between C and A. (PACELC extends this: *else*, between latency and consistency.)
 - [ ] **The live demo was not CAP:** "that's like CAP theorem without partitioning … no availability, no consistency", and four instances with different lists: "full availability, but no consistency". The instances share no state at all – nothing is replicated, so nothing could become inconsistent through a partition. The demo shows why state must leave the instances; CAP becomes relevant once instances share state through replicas.
 - [ ] **Conway was a computer scientist:** "before computers were even there … technical manufacturing". Melvin Conway's paper "How Do Committees Invent?" appeared in *Datamation* in April 1968 (submitted 1967), about the design of computer systems. Conway was a programmer – the term *coroutine* goes back to him.
 - [ ] **AWS did not use VMware:** "infrastructure as a service, most particularly through Amazon Web Services with VMware technology". EC2 ran on the Xen hypervisor; since 2017 on Nitro (KVM-based).
@@ -32,10 +60,10 @@ Corrections and ideas collected after each session: what was imprecise, outdated
 - [ ] **Show CAP for real** once the backend has a database: two replicas, `docker network disconnect` between them, write on one side, read on the other – then decide: refuse (CP) or answer with old data (AP).
 - [ ] **AI coding assistants and the service models** (asked in class): SaaS or a tool on the PaaS level? A good exam or discussion question.
 - [ ] **Name the pattern:** cutting a monolith into pieces with an anti-corruption layer in between is the *Strangler Fig* pattern (Martin Fowler).
-- [ ] **Dependencies in `requirements.txt` are ranges** (`fastapi>=0.115,<1.0`): explicit, but not reproducible. The image fixes the versions at build time; a lock file (`pip freeze`, `uv.lock`) fixes them in the repository. Fits factor II.
+- [x] **Dependencies in `requirements.txt` are ranges** (`fastapi>=0.115,<1.0`): explicit, but not reproducible. The image fixes the versions at build time; a lock file (`pip freeze`, `uv.lock`) fixes them in the repository. Fits factor II.
 - [ ] **Traefik is in the landscape, but not a CNCF project** (Traefik Labs) – like Grafana (Oct-23).
 - [ ] **REST deck before using it** (not shown yet): p. 6 calls REST "a communications protocol" – it is an architectural style; p. 12 "Stateless (on Client-side)" – it is the server that keeps no session state; "HATEOS" → HATEOAS; the constraints *cacheable* and *layered system* are missing; p. 15 says "three steps" for a model with four levels (0–3); p. 14 is a leftover agenda (Spring Cloud, Config Server); "Winter Semester 2024".
-- [ ] **New polyglot example** (announced): frontend in Python, backend in Java or another language – same API, to show factor VIII.
+- [x] **New polyglot example** (announced): frontend in Python, backend in Java or another language – same API, to show factor VIII.
 
 ## 2026-Nov-13
 
@@ -93,7 +121,7 @@ Corrections and ideas collected after each session: what was imprecise, outdated
 - [ ] **Multi-platform fix still to be shown live** (postponed from Oct-30 again).
 - [ ] **PostgreSQL 18 moved its data directory:** the image declares the volume at `/var/lib/postgresql` (PGDATA `/var/lib/postgresql/18/docker`). Most guides still mount `/var/lib/postgresql/data` – with version 18 that no longer persists the data as expected.
 - [x] **Storage by configuration instead of profiles:** FastAPI has no Spring-style profiles, but one environment variable (`DATABASE_URL`) is enough to switch the same image between memory and PostgreSQL – 12-factor "config in the environment". Used in tutorial 07.
-- [ ] **Tutorial 08 idea:** swap the implementation behind the load balancer – a Spring Boot or Go backend with the same API – without touching proxy or database. The polyglot exchange from the KubeCon talk.
+- [x] **Tutorial 08 idea:** swap the implementation behind the load balancer – a Spring Boot or Go backend with the same API – without touching proxy or database. The polyglot exchange from the KubeCon talk.
 
 ## 2026-Oct-30
 
@@ -157,7 +185,7 @@ Corrections and ideas collected after each session: what was imprecise, outdated
 - [x] **Netflix OSS today:** Hystrix has been in maintenance mode since 2018, Ribbon and Zuul 1 as well. Spring Cloud replaced them with Resilience4j, Spring Cloud LoadBalancer and Spring Cloud Gateway. Eureka is still used.
 - [ ] **CNCF size:** the CNCF is part of the Linux Foundation, so it is not the largest open source organisation. The Linux Foundation is.
 - [x] **Gitpod:** Gitpod Classic (pay-as-you-go) ended on 15 Oct 2025, the company is now called Ona. GitHub Codespaces remains available.
-- [ ] **PVL wording:** one Dockerfile per service, and *one* Compose file for the whole system.
+- [x] **PVL wording:** one Dockerfile per service, and *one* Compose file for the whole system.
 
 ### Ideas to go deeper
 

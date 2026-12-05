@@ -544,3 +544,95 @@ By the end of this lecture, students will be able to:
         with open("/var/log/shop.log", "a") as log:
             log.write(f"{user} added {item}\n")
     ```
+
+## 2026-Dec-04 Review: CAP and the 12 Factors on the Code, a Database Backend, Starting the PVL
+
+No new slides – a review of the last sessions on the code, then the PVL.
+
+### **Content Overview**
+
+**Organisation**
+   - The tutorials are optional. They let you repeat what was shown in class at your own pace.
+   - Relevant for the exam: the learning objectives and review questions of each session. There will be a preparation session before the exam. The exam date is not known yet – whoever hears it first, tells the others.
+   - How to answer a code review question such as Nov-20, question 17: name what you see ("the database URL is hard-coded"), say whether it follows or breaks a factor, and what you would change ("inject it from the environment"). Naming the factor's number is not required.
+
+**CAP, live on the shopping list**
+   - One backend: consistent and available – until it is killed. Then availability drops from 100 % to 0.
+   - Three in-memory backends: the restarted instance is empty, a new item lands on one instance only, and scaling down can remove exactly the instance that held it.
+   - Options: a component that keeps the lists in sync – while it syncs, a request has to wait (no availability) or gets old data (no consistency). Or move the state out of the instances into a database, which becomes the single source of truth. The backend is then stateless like the frontend, and can be scaled, killed and restarted. The CAP question moves to the database.
+
+**A second backend: Spring Boot** – [`code/backend-spring/`](code/backend-spring/)
+   - Same REST API as the FastAPI backend, so the frontend stays unchanged: an entity `ShoppingItem`, a repository (one line for all CRUD operations), a controller per API, and `schema.sql` for the table.
+   - Default: H2 in memory, inside each instance. With `SPRING_PROFILES_ACTIVE=postgres` the same image uses PostgreSQL; the profile only holds the URL, the credentials come from the environment. The switch happens in the `environment:` block of [`compose-spring.yaml`](code/compose-spring.yaml), not in the image.
+   - With PostgreSQL behind three instances, every instance returns the same list, and the list survives restarts.
+   - Python can do the same with a database URL from the environment (e.g. SQLAlchemy) – the language is not the point.
+
+**Multi-stage builds**
+   - Stage 1 has Maven and the JDK, downloads the dependencies and builds the jar. Stage 2 starts from a slim JRE image and copies only the jar. Build tools and sources do not end up in the final image.
+   - The build runs in a defined environment instead of on someone's machine. It is only reproducible if the base image tags are pinned.
+   - Interpreted languages such as Python do not need a compile stage.
+   - Pitfall seen in class: with `build:` only, Compose builds an image only if it is missing. An older image with the same name (`shopping-backend`, from the FastAPI examples) was started instead. `docker compose up --build` forces a rebuild.
+
+**Readiness**
+   - Scaling down: almost no errors – Traefik stops routing to a container as soon as it is gone.
+   - Scaling up: `Bad Gateway` for a few seconds. Traefik routes to a new container as soon as it runs, but the application inside needs time to be ready. A slow codespace makes this easy to see.
+   - The fix is a health check: the load balancer only routes to instances that report ready. `depends_on` alone only waits for the process to start – `compose-spring.yaml` waits for the database with `pg_isready` and `condition: service_healthy`. [Tutorial 08](tutorials/08-rolling-update.md) does the same for the backend.
+
+**The twelve factors on our code** – [`code/TWELVE-FACTOR.md`](code/TWELVE-FACTOR.md)
+   - Each factor with the Python components, the Spring Boot backend, and Docker/Compose: what fulfils it, how to see it, and where the example falls short (e.g. frontend and backend share one repository – factor I says one codebase per app).
+   - Factor II in an exam: "In Python, `requirements.txt`; in Java, `pom.xml`" – or whatever your PVL language uses.
+   - It is also an example of what a PVL can look like: a repository with containerized components, a Compose file, and a README that says how to run it and where to look.
+
+**PVL** – Prüfungsvorleistung, the prerequisite for the exam
+   - Last year's requirements, likely to stay similar (a description for this semester will follow in this repository):
+     - several services in independent containers, talking over a network protocol (HTTP/REST, gRPC, messaging, …)
+     - a Dockerfile per service, one Compose file that starts the whole system with one command
+     - at least one open source / CNCF technology, and what it adds to the system
+     - a short README: what does it do, how to run it, where to look (ports!)
+   - Teams of 1 to 4 – two work well. More people, more components. The exam asks about your PVL, so do your share.
+   - Simple application logic is fine (last year's queue example squared numbers) – the focus is the system architecture, not the business logic. Generated code is fine if you can explain it.
+   - Examples from last year:
+     - distributed tracing with Jaeger across four Python services – one service no longer builds a year later
+     - a persistent queue with Redis and a web UI: stop the consumer, items wait in the queue, start it again, they are processed – asynchronous communication decouples producer and consumer
+     - a monitoring stack with Prometheus and Grafana
+   - Lessons: push your images to a registry and reference them with `image:`, so the system still starts later. Avoid `latest` base images – they change underneath you. List the ports. A small architecture sketch helps. No student ID needed in the repository, only the link.
+   - Topic areas: asynchronous communication (RabbitMQ, NATS, Kafka, scheduling), communication (REST vs. gRPC, …), caching and storage, observability, resilience and fault tolerance, chaos engineering, security – or your own idea, including AI integration. Last year: 12 communication, 8 observability, 5 security, 3 other.
+   - Sign up in the spreadsheet in Moodle: topic, repository (if there is one yet), names. One row per team, don't overwrite other rows. Time to work on it until Christmas and over the break; the submission date is not known yet.
+
+### **Homework**
+
+- Enter your PVL topic and team in the spreadsheet in Moodle.
+- Run [`compose-spring.yaml`](code/compose-spring.yaml) and go through [`code/TWELVE-FACTOR.md`](code/TWELVE-FACTOR.md) – kill an instance, scale up and down, check that the list stays the same.
+- Optional: [tutorial 08](tutorials/08-rolling-update.md) – switch from the Python to the Spring Boot backend while it runs.
+
+---
+
+### **Learning Objectives**
+
+By the end of this lecture, students will be able to:
+- Explain, on the shopping list, why state inside the instances prevents scaling and safe restarts, and why moving it into a database helps.
+- Explain why a component that syncs state between instances runs into the CAP trade-off.
+- Switch an application between an embedded and an external database by configuration only, without rebuilding the image.
+- Explain a multi-stage Dockerfile and why it produces smaller images.
+- Explain when Compose builds an image and when it uses an existing one.
+- Explain the difference between a process that has started and an application that is ready, and how health checks solve it.
+- Find the twelve factors in a given code base and explain where it falls short.
+- Describe the requirements for the PVL and choose a topic.
+
+---
+
+### **Student/Review Questions**
+
+1. One backend instance holds the shopping list in memory. It is killed. What happens to availability? What happens to the data?
+2. Three instances each keep their own list in memory. You add an item and then read the list several times. What do you see?
+3. Why would a component that syncs the lists between instances run into the CAP trade-off?
+4. What changes when the state moves into a database? Which component has to deal with CAP then?
+5. How does the Spring Boot backend switch from H2 to PostgreSQL? Why is that a twelve-factor property?
+6. Why is it risky to run the tests against an in-memory database and production against PostgreSQL? Which factor is it about?
+7. Explain the two stages of the Spring Boot Dockerfile. What ends up in the final image, and what does not?
+8. Why does a Python application usually not need a multi-stage build?
+9. A Compose service has only `build:`. When does `docker compose up` build the image, and when does it not? How do you force a rebuild?
+10. After scaling up, the client gets `Bad Gateway` for a few seconds; after scaling down, it does not. Explain both.
+11. What does `depends_on` wait for, and what does `condition: service_healthy` add?
+12. Why should a PVL push its images to a registry and avoid `latest` base images?
+13. Name three requirements for the PVL.
