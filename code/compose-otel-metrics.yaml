@@ -1,0 +1,90 @@
+name: shopping
+
+services:
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "16686:16686"
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./observability/collector-metrics.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - jaeger
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - collector
+  grafana:
+    image: grafana/grafana:13.4.0
+    environment:
+      # local demo only: no login
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - jaeger
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: shopping
+      POSTGRES_USER: shopping
+      POSTGRES_PASSWORD: shopping
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shopping"]
+      interval: 2s
+      retries: 20
+  backend:
+    build:
+      context: ./backend-spring
+      dockerfile: Dockerfile.otel
+    image: shopping-backend-otel
+    pull_policy: build
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      SPRING_DATASOURCE_USERNAME: shopping
+      SPRING_DATASOURCE_PASSWORD: shopping
+      OTEL_SERVICE_NAME: backend
+      # default is 60 s – shorter, so the graphs fill within seconds
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+      # the Java agent speaks OTLP over HTTP by default: port 4318 – now the Collector, not Jaeger
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      # the Collector has no pipeline for logs yet (next chapter)
+      OTEL_LOGS_EXPORTER: none
+    depends_on:
+      collector:
+        condition: service_started
+      db:
+        condition: service_healthy
+  frontend:
+    build:
+      context: ./frontend-flask
+      dockerfile: Dockerfile.otel
+    image: shopping-frontend-otel
+    pull_policy: build
+    ports:
+      - "5000:5000"
+    environment:
+      BACKEND_URL: http://backend:8000
+      OTEL_SERVICE_NAME: frontend
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+      # the Python SDK speaks OTLP over gRPC by default: port 4317
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4317
+    depends_on:
+      - backend
+
+volumes:
+  db-data:
