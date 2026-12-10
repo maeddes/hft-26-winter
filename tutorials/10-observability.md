@@ -131,16 +131,10 @@ Stop the backend with `Ctrl+C`.
 
 ## 4. Jaeger
 
-Create a network – the containers will need to find each other by name later:
-
-```bash
-docker network create otel
-```
-
 Start Jaeger. One container receives OTLP (the OTel protocol) on ports 4317 (gRPC) and 4318 (HTTP) and shows the UI on 16686:
 
 ```bash
-docker run -d --name jaeger --network otel -p 16686:16686 -p 4317:4317 -p 4318:4318 jaegertracing/jaeger:2.23.0
+docker run -d --name jaeger -p 16686:16686 -p 4317:4317 -p 4318:4318 jaegertracing/jaeger:2.23.0
 ```
 
 > Jaeger v2 is itself built on the OpenTelemetry Collector. In older material you find `jaegertracing/all-in-one` – that is Jaeger v1.
@@ -151,13 +145,13 @@ docker ps
 
 Open port 16686 (Codespace: the *Ports* tab, or the pop-up). The service list is still empty.
 
-Back in the first terminal, send the data to Jaeger instead of the console:
+Back in the first terminal, say where the data goes: to the OTLP port of Jaeger, on the same machine. The protocol you do not have to name – the agent's default is OTLP over HTTP, which is port 4318:
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 ```
 
-Unset the three exporters from before, so the defaults (`otlp`) apply:
+(`localhost:4318` is also the default, so this line only makes it visible.) Unset the three exporters from before, so the defaults (`otlp`) apply:
 
 ```bash
 unset OTEL_TRACES_EXPORTER OTEL_METRICS_EXPORTER OTEL_LOGS_EXPORTER
@@ -244,10 +238,22 @@ Build the image:
 docker build -f backend-spring/Dockerfile.otel -t backend-otel backend-spring
 ```
 
-Run it in the network of Jaeger. The agent configuration comes in with `-e`; Jaeger is reachable by its **container name**:
+Now the default no longer fits: inside the container `localhost` is the container itself, and Jaeger is a different container. Both need a network, where they find each other by **name**. Create it:
 
 ```bash
-docker run -d --name backend --network otel -p 8000:8000 -e OTEL_SERVICE_NAME=backend -e OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 -e OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf -e OTEL_METRICS_EXPORTER=none -e OTEL_LOGS_EXPORTER=none backend-otel
+docker network create otel
+```
+
+The running Jaeger container joins it without a restart:
+
+```bash
+docker network connect otel jaeger
+```
+
+Run the backend in that network. The agent configuration comes in with `-e`; the only setting that has to change is the endpoint:
+
+```bash
+docker run -d --name backend --network otel -p 8000:8000 -e OTEL_SERVICE_NAME=backend -e OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 -e OTEL_METRICS_EXPORTER=none -e OTEL_LOGS_EXPORTER=none backend-otel
 ```
 
 ```bash
@@ -269,7 +275,7 @@ curl -s localhost:8000/shopping-list
 
 Reload Jaeger: new trace, same service name, now from the container.
 
-Typical mistake: the endpoint `http://localhost:4318` inside the container. `localhost` there is the container itself – no traces arrive, and no error is visible. Try it if you like, then correct it.
+Typical mistake: leave out the endpoint. The agent then sends to `localhost:4318` inside the container – no traces arrive. Try it if you like (remove the container first), then correct it.
 
 Clean up what you started in this section:
 
@@ -323,7 +329,7 @@ Read the file. Compared to `compose.yaml` from tutorial 06:
 - `jaeger` is a new service with the UI port
 - `build:` has a `dockerfile:` – the new file next to the unchanged one
 - the images have their own names (`shopping-backend-otel`, `shopping-frontend-otel`) and `pull_policy: build`, as in `compose-spring.yaml`
-- the agent variables are in `environment:` of both services, with the **service name** as the only difference; Jaeger is reached as `http://jaeger:4318` – service name, as always
+- the agent variables are in `environment:` of both services, with the **service name** as the only difference; Jaeger is reached by its service name, as always – port 4318 for the Java agent (OTLP over HTTP is its default), port 4317 for the Python SDK (OTLP over gRPC is its default)
 
 Start everything:
 
@@ -404,7 +410,7 @@ docker rmi shopping-backend-otel shopping-frontend-otel backend-otel
 | `-javaagent:/tmp/opentelemetry-javaagent.jar` | Java: the agent attaches to the JVM at start; no code change |
 | `opentelemetry-instrument <command>` | Python: the same idea, wraps the start command |
 | `OTEL_SERVICE_NAME` | the name in the service list of Jaeger |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` / `…_PROTOCOL` | where the data goes; 4318 is HTTP, 4317 is gRPC |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | where the data goes; default `localhost`. Java agent: HTTP, port 4318. Python SDK: gRPC, port 4317 |
 | `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER`, `OTEL_LOGS_EXPORTER` | `console`, `otlp` or `none`, per signal |
 | `JAVA_TOOL_OPTIONS` | read by every JVM; loads the agent without changing `CMD` |
 | `traceparent` header | carries the trace id from one service to the next |
