@@ -1,0 +1,39 @@
+name: shopping
+
+services:
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "16686:16686"
+  backend:
+    build:
+      context: ./backend-spring
+      dockerfile: Dockerfile.otel
+    image: shopping-backend-otel
+    pull_policy: build
+    environment:
+      OTEL_SERVICE_NAME: backend
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      # Jaeger stores traces only
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+    depends_on:
+      - jaeger
+  frontend:
+    build:
+      context: ./frontend-flask
+      dockerfile: Dockerfile.otel
+    image: shopping-frontend-otel
+    pull_policy: build
+    ports:
+      - "5000:5000"
+    environment:
+      BACKEND_URL: http://backend:8000
+      OTEL_SERVICE_NAME: frontend
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+    depends_on:
+      - backend
