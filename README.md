@@ -7,6 +7,7 @@ Modern Distributed Systems – HFT Stuttgart, winter semester 2026/27
 - Slides and recordings go to the shared folder. This repository documents what we did in each session.
 - Every session gets **learning objectives** and **review questions**. If you can answer the review questions, you are well prepared for the exam. Some exam questions are taken from them.
 - Default is on-site, Friday morning. If a session has to be remote, you will be told by Thursday.
+- The PVL (Prüfungsvorleistung) is described in [PVL.md](PVL.md): requirements, deliverables, team and topic rules.
 - Code and documentation for submissions in English, please. Any Git repository that is accessible to the lecturer is fine (GitHub, HFT GitLab, ...).
 - Background talk: [From Classroom To Container: Teaching Distributed Systems With CNCF & Cloud Native Technologies](https://www.youtube.com/watch?v=7Dt5QAK9bkE) (KubeCon + CloudNativeCon Europe 2026)
 

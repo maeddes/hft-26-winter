@@ -10,7 +10,7 @@ Prepared after 2026-Dec-04. The date is assumed (next Friday) – it was not ann
    - Testing on H2 and running on PostgreSQL is what factor X warns against
 2. **Before class: test `compose-spring.yaml` in a fresh codespace** – the Spring backend now has its own image name (`shopping-backend-spring`, `pull_policy: build`), so the demo from Dec-04 works without a prune. Run `tutorials/scripts/docker-check.sh` there, and once `--restart` – it is not tested in a real codespace yet.
 3. **Tutorial 08 live** – rolling switch from Python to Spring behind the running proxy, `Bad Gateway` first, then the healthcheck. It picks up exactly the readiness question from Dec-04.
-4. **PVL** – put the description for this semester into the repository (promised), look at the spreadsheet: who has no team or topic yet, which topics overlap, mark the first ones green.
+4. **PVL** – the description is in [PVL.md](PVL.md); look at the spreadsheet: who has no team or topic yet, which topics overlap, mark the first ones green.
 5. **CAP for real** – the backend now has a database, so two replicas and a cut network become possible (idea in LEARNINGS, Nov-20).
 6. If there is time: **REST** – slides shared on Nov-20, still not covered. Look at the slide notes in LEARNINGS first.
 
@@ -18,8 +18,8 @@ Still open: [tutorial 09](tutorials/09-state.md) is a draft on `shopping-api` an
 
 ## Promised in class
 
-- [ ] PVL description for this semester into the repository (Dec-04)
-- [ ] Copy the list of topic suggestions into the repository (Dec-04)
+- [x] PVL description for this semester into the repository – [PVL.md](PVL.md)
+- [x] List of topic suggestions – stays in the spreadsheet only, not in the repository
 - [ ] Look into AI integration as a PVL topic (Dec-04)
 - [ ] Look deeper into CAP, the fallacies and resilience later on; Kubernetes and OpenTelemetry later in the semester (Nov-20)
 - [ ] Repeat the toolbox debugging quickly (Nov-13)
