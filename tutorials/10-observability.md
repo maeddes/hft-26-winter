@@ -327,6 +327,7 @@ cat compose-otel.yaml
 Read the file. Compared to `compose.yaml` from tutorial 06:
 
 - `jaeger` is a new service with the UI port
+- `db` is the PostgreSQL from `compose-spring.yaml`, and the backend runs with `SPRING_PROFILES_ACTIVE: postgres` – so the SQL spans in Jaeger now come from PostgreSQL, not from H2 in memory (look at `db.system` in a span)
 - `build:` has a `dockerfile:` – the new file next to the unchanged one
 - the images have their own names (`shopping-backend-otel`, `shopping-frontend-otel`) and `pull_policy: build`, as in `compose-spring.yaml`
 - the agent variables are in `environment:` of both services, with the **service name** as the only difference; Jaeger is reached by its service name, as always – port 4318 for the Java agent (OTLP over HTTP is its default), port 4317 for the Python SDK (OTLP over gRPC is its default)

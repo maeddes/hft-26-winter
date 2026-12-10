@@ -5,6 +5,18 @@ services:
     image: jaegertracing/jaeger:2.23.0
     ports:
       - "16686:16686"
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: shopping
+      POSTGRES_USER: shopping
+      POSTGRES_PASSWORD: shopping
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shopping"]
+      interval: 2s
+      retries: 20
   backend:
     build:
       context: ./backend-spring
@@ -12,6 +24,10 @@ services:
     image: shopping-backend-otel
     pull_policy: build
     environment:
+      # postgres: the database above – default: H2 in memory
+      SPRING_PROFILES_ACTIVE: postgres
+      SPRING_DATASOURCE_USERNAME: shopping
+      SPRING_DATASOURCE_PASSWORD: shopping
       OTEL_SERVICE_NAME: backend
       # the Java agent speaks OTLP over HTTP by default: port 4318
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
@@ -19,7 +35,10 @@ services:
       OTEL_METRICS_EXPORTER: none
       OTEL_LOGS_EXPORTER: none
     depends_on:
-      - jaeger
+      jaeger:
+        condition: service_started
+      db:
+        condition: service_healthy
   frontend:
     build:
       context: ./frontend-flask
@@ -35,3 +54,6 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
     depends_on:
       - backend
+
+volumes:
+  db-data:
