@@ -33,6 +33,8 @@ Step-by-step walkthroughs to try things yourself, one command at a time:
 7. [Scaling](tutorials/07-scaling.md) – a load balancer between frontend and backend, several backend instances
 8. [Rolling Update](tutorials/08-rolling-update.md) – a multi-stage build, and switching from the Python to the Spring Boot backend while it runs
 9. [State](tutorials/09-state.md) – the in-memory problem, a database and a volume (draft)
+10. [Observability](tutorials/10-observability.md) – the OpenTelemetry agent for Java and Python, traces in Jaeger, everything in Compose
+11. [Metrics](tutorials/11-metrics.md) – an OpenTelemetry Collector, Prometheus and Grafana (draft)
 
 If Docker misbehaves – in a codespace or on your machine: [When Docker Misbehaves](tutorials/docker-troubleshooting.md), starting with `tutorials/scripts/docker-check.sh`.
 
@@ -639,3 +641,85 @@ By the end of this lecture, students will be able to:
 11. What does `depends_on` wait for, and what does `condition: service_healthy` add?
 12. Why should a PVL push its images to a registry and avoid `latest` base images?
 13. Name three requirements for the PVL.
+
+## 2026-Dec-11 Observability: Signals, the OpenTelemetry Agent, Jaeger and Distributed Tracing
+
+No new slides – a sketch, and the tutorials [10 – Observability](tutorials/10-observability.md) and [11 – Metrics](tutorials/11-metrics.md) live in a codespace.
+
+![Observability: detection to root cause, agents, collector and monitoring server](sketches/2026-12-11_observability-agents-and-collector.excalidraw.png)
+
+### **Content Overview**
+
+**Where we are, and what comes next**
+   - With networks, volumes, Compose, load balancing and a database you now have the means to build a system on your own. Two big topics remain: Kubernetes and observability.
+   - Observability first, because it wraps up what we already did and helps to see it. Kubernetes starts with the fundamentals in the next session and ends in January. It is not mandatory for the PVL, but relevant for the exam.
+   - The point of doing it by hand first: you see how much effort a system needs once you add load balancing, replacing a version while it runs, or monitoring – and why a platform that brings these out of the box is worth something.
+
+**How do you know that a system runs well?**
+   - Collected in class: tests, logs, bugs, errors, a usability that does not match what you expect, wrong design or requirements, a service that takes far too long, resource consumption.
+   - These fall into a flow from left to right: **detection** (response time, error response, mismatching usability) → **isolate** (where is it bad?) → **diagnose** (logs, metrics, traces) → **root cause analysis**.
+   - If the end user detects the problem, the damage is done. Testers and observers should find it first – or monitoring should, before anyone notices (a memory leak shows as growing memory long before the application breaks).
+   - Logs depend on how well the developers logged. The response time you can measure from the outside, and so is the resource consumption of any process.
+   - Distributed systems make isolation harder: the logs of five components with clocks that may differ. Isolating by measuring at several places – the frontend, the proxy, the backend, the database – tells you which component is the problem: slow at the frontend and at the proxy, but fast at the backend → look in between; slow already at the backend → the frontend is not the problem.
+
+**OpenTelemetry**
+   - An open standard for telemetry (CNCF): APIs, SDKs, agents and a collector. It was formed by merging two projects (OpenTracing and OpenCensus), so it goes towards one standard instead of one more tool.
+   - Signals: **logs**, **metrics**, **traces**. Baggage is a fourth item in the documentation; we skipped it.
+   - **Auto-instrumentation**: an agent plugs into the application without changes to the source code. Java and Python are first-class citizens; there are contributions for nearly every language.
+   - Architecture (see sketch): an **agent** at every component → a **collector**, independent of the backend → a **monitoring server** that stores the data and shows dashboards to testers and observers.
+   - Configuration is by environment variables: the service name, and where each of the three signals goes.
+   - A free Linux Foundation class, "Getting Started with OpenTelemetry", is where this walkthrough comes from (half a day to a day).
+
+**Tutorial 10 – live**
+   - The Spring Boot backend as a plain process, without a container and without the database (H2 in memory). The agent is one jar, added with `-javaagent:` – the code stays untouched. First output: the console. All three signals appear, but cryptic.
+   - Jaeger (version 2) in a container: UI on 16686, OTLP on 4317 and 4318. Jaeger 2 is built on the OpenTelemetry Collector, so one container is enough. Pointing the agent at `localhost:4318` is the only change.
+   - In Jaeger: the service `backend`, a trace per request – `CREATE TABLE` at startup, `GET` of the shopping list, `POST` with about ten spans (the repository checks if the item exists, then inserts). Request path, port, thread, durations: all there, without a line of tracing code.
+   - Jaeger takes traces only. If the other two signals are not switched off, the log fills with warnings – set the metrics and logs exporter to `none`.
+   - Into the image: the Dockerfile gets an `ADD` for the agent and an `ENV JAVA_TOOL_OPTIONS`; the `CMD` stays. In a container, `localhost` is not Jaeger any more – both containers need a network, and the endpoint becomes the container name.
+   - The Python frontend: no change to the code, but `pip install` of the OpenTelemetry packages and a different start command (`opentelemetry-instrument`). Less transparent than Java, because Python has no agent mechanism like the JVM – every language differs.
+   - Everything in one Compose file (frontend, backend, database, Jaeger – no load balancer): the traces of both services appear **in one trace**. Nobody told Jaeger that the frontend calls the backend; the trace context travels with the request. That is distributed tracing.
+   - When the frontend ran before the backend was ready, the failed call showed as an error in the trace, with the exception details attached.
+   - Frontend and backend see the same action differently: the browser only sends `GET` and `POST`, the backend gets `PUT` and `DELETE`.
+   - `/crash` on the backend (port 8000 had to be published for it) → the trace shows the exception and the stack trace.
+   - Tracing does not replace logging, but it tells you where to turn logging up – instead of switching it on everywhere.
+
+**Tutorial 11 – outlook**
+   - The same system with an external **OpenTelemetry Collector**, Jaeger for the traces, **Prometheus** for the metrics and **Grafana** for the dashboards. A collector in between is needed as soon as the data goes to more than one backend.
+   - Not run in class. Maybe next week.
+
+### **Homework**
+
+- Run [tutorial 10](tutorials/10-observability.md) in your own codespace, step by step.
+- Optional: [tutorial 11](tutorials/11-metrics.md) (draft) – metrics with the Collector, Prometheus and Grafana.
+- If you want observability for your PVL: `code/compose-otel.yaml` and the two `Dockerfile.otel` files are a starting point.
+
+---
+
+### **Learning Objectives**
+
+By the end of this lecture, students will be able to:
+- Describe the way from detecting a problem to its root cause, and why a distributed system makes isolating it harder.
+- Name the three signals – logs, metrics, traces – and what each is good for.
+- Explain the roles of agent, collector and monitoring server in an OpenTelemetry setup.
+- Explain what auto-instrumentation means and why the application code does not change.
+- Configure an OpenTelemetry agent with environment variables and point it at Jaeger.
+- Add the agent to a Docker image, and explain why the endpoint differs between a local process and a container.
+- Explain what a distributed trace is and how it connects several services.
+
+---
+
+### **Student/Review Questions**
+
+1. Name four things that tell you that a system does not run well – without looking into the code.
+2. Why is it a problem if the end users are the first to detect a failure?
+3. Put these steps in order: root cause analysis, detection, diagnose, isolate. What do you do in each?
+4. A distributed shop is slow. Measuring at the frontend and at the proxy shows the same delay. What does that tell you? And if the proxy is fast?
+5. What are logs, metrics and traces? Which one would you look at first for a memory leak, and which for a slow request?
+6. What does OpenTelemetry standardize, and what does it not provide itself?
+7. What is the job of an agent, of a collector, of the monitoring server?
+8. What is auto-instrumentation? Why did the Java source code not change, and what did change for the Python frontend?
+9. How is the OpenTelemetry agent configured, and which settings did we use for the backend?
+10. Why is `localhost:4318` the right endpoint for a local process and wrong in a container? What is right instead?
+11. Why do you see warnings if the agent sends metrics and logs to Jaeger? How do you stop them?
+12. A trace shows spans of the frontend and of the backend. How does the backend know which trace it belongs to?
+13. A trace has an error span. What can you find out from it, and what do you still need the logs for?

@@ -5,6 +5,30 @@ Corrections and ideas collected after each session: what was imprecise, outdated
 - [x] addressed in class
 - [ ] not yet addressed (or only published here)
 
+## 2026-Dec-11
+
+### Corrections
+
+- [ ] **A database does not save us from the CAP theorem:** "to bind that database to say, okay, that saves us from the problems of the cap theorem. We will be consistent here and we can easily scale up and down." The trade-off moves, it does not go away: between the backends and the single database there can be a partition, too. Then the backend answers with errors (consistent, not available) – and the one database is a single point of failure. What the database gives us is stateless backends that scale and restart freely (see Dec-04), not an escape from CAP.
+- [ ] **Jaeger shows traces only – no logs, no metrics:** "We don't see metrics there, to be honest. We see logs and traces." and "it's kind of a connection of tracing and logging". Jaeger stores traces, nothing else – that is what the `404` warnings were about, for the logs and the metrics the agent sent (tutorial 10, section 4). The exception details on the failed span are a *span event*, recorded by the instrumentation inside the trace, not a log line. For logs you need a log backend (Loki, OpenSearch).
+- [ ] **The collector does not store anything:** "they're basically stored here, let's say, in an intermediate way … make it like a small cache" (sketch, between the agents and the monitoring server). A collector is a pipeline: receive, process, export. It may buffer in memory or in a queue while a backend is unreachable, but the storage is the backend's job – Jaeger, Prometheus, Loki.
+- [ ] **Baggage is not something the agent collects:** "this agent is basically around to collect metrics, logs, traces, and this baggage". Baggage is key-value context that travels with the request from service to service, like the trace id in the `traceparent` header. It is propagated, not exported as telemetry.
+- [ ] **Metrics are mostly not "read over time like health checks":** "metrics … they're just being read over time, like health checks, so to say". Counters and duration histograms change with every request, and the SDK exports an aggregate at an interval (60 s by default, 5 s in tutorial 11). Only gauges such as memory are sampled. A health check is something else: a probe that asks "are you ready?". Why the console still showed metrics without any request: the JVM metrics (memory, GC) are gauges.
+- [ ] **The agent in Python is not "less intrusive because of the language" alone:** "in this case, it's not as non-intrusive as on the Java side, but that's kind of due to the nature of the programming language". True in the end, and the reason is the mechanism: the JVM lets a `-javaagent` rewrite classes while they load. Python has no such hook, so the packages have to be installed and the start command wrapped (`opentelemetry-instrument`). The code of the application still does not change.
+
+### Ideas to go deeper
+
+- [ ] **The second service "jaeger" in the list:** "one service … I don't know where that comes from. That was already bugging me yesterday." Most likely Jaeger 2 reports its own telemetry (the query API behind the UI) to itself. To be checked – then a good sentence for the tutorial: Jaeger is observable, too.
+- [ ] **The first error trace is the readiness question again:** the frontend started before the backend was ready, and the trace showed the failed call with the exception ("the part is still starting up"). `compose-otel.yaml` has only `depends_on` without a health check for the backend. The healthcheck from [tutorial 08](tutorials/08-rolling-update.md), section 8, closes it – and the trace is the proof.
+- [ ] **A load balancer in `compose-otel.yaml`:** left out in class ("we will try that in a later version"). With Traefik and two backends, the trace shows which instance served a request (`service.instance.id`) – the round robin from tutorial 07, visible.
+- [ ] **A pre-built image for the frontend:** "it uses the Dockerfile hotel [Dockerfile.otel] or a pre-built image, which we haven't done yet" – `image:` next to `build:`, as in tutorial 06, section 6, and as the PVL checklist says.
+- [ ] **Logs with the trace id:** the console output showed log lines with trace id and span id. In Loki and Grafana that is the link from a log line to its trace. Planned as the third stage after tutorial 11 (logs, switched on for the Python frontend, too).
+- [ ] **Sampling:** in class every request was traced. In production that is too much: head sampling (decide at the start) and tail sampling (decide when the trace is complete, e.g. keep the slow and the failed ones, in the collector).
+- [ ] **Python with several gunicorn workers:** the SDK needs care with forked workers (initialise after the fork). One worker, as in our Dockerfile, hides the problem.
+- [ ] **Metrics have two generations of names:** the Java agent and the Python SDK export different names for the same HTTP metric (`http_server_request_duration_seconds` vs. `http_server_duration_milliseconds`). A nice example of why a standard still takes years to settle (see tutorial 11).
+- [ ] **PVL on observability:** last year 8 of 28 teams chose it (Dec-04). `code/compose-otel.yaml` with the two `Dockerfile.otel` files is a ready starting point.
+- [ ] **Transcript notes (private):** Whisper heard "hotel" for OTel (`Compose Hotel`, `backend hotel`, `network hotel`) and "Jäger", "Jego", "Diego" for Jaeger. Part 2 has two repetition loops (around 0:24 and 0:32) – nothing was lost in the recording itself.
+
 ## 2026-Dec-04
 
 ### Corrections
