@@ -8,3 +8,5 @@ CLAUDE.md
 .DS_Store
 __pycache__/
 .venv/
+node_modules/
+slides/*/dist/
