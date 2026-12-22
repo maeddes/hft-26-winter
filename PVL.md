@@ -85,3 +85,14 @@ A GitHub repository with:
 ## Reference implementation
 
 The examples in [code/](code/) show the style: services with a `Dockerfile` each, a Compose file for the whole system, a load balancer in front, a backend with a database.
+
+### A student example (2026-Dec-18)
+
+One team demonstrated its PVL live (recording `2026-12-18_0-pvl-demo-ai-flashcards` in the shared folder, from the Zoom part of the day). It was marked as passed. Use it as a reference for scope and for the README:
+
+- **What it was:** a web app that creates flashcards from a lecture with a local LLM (Ollama), Python for frontend and backend, four services in one Compose file (frontend, backend, Ollama with a health check, Jaeger), OpenTelemetry for tracing.
+- **What made it work as a PVL:** the scope fits a team of four, one new aspect on top of the basics (AI and observability – both are fine, neither is mandatory), and Jaeger showed a real finding: one call into the model took about 40 s, most of the total time.
+- **README:** a short architecture section on the first page – components, what each does, open ports, how to run, configure and access it. "Pretty minimal but it does exactly what it should."
+- **One hint it got:** both services use `build:` only, so everyone has to build locally. Better: build the images, push them to a registry and add `image:` next to `build:` – a `latest` tag in a Dockerfile can make the build differ a year from now, a pushed image never changes.
+- Also noted: the instruction text in the app was German, the flashcards English; English for everything is preferred so that the whole class can use it.
+

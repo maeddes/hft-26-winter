@@ -15,7 +15,7 @@ Prepared after 2026-Dec-18. There is no session on Dec-25 or during the break; "
 4. **`kubectl` and the shopping list on the cluster** – write Deployment and Service for frontend and backend (and later the database) in `code/k8s/`. The images must be in a registry (said in class: no `build:`): either `kind load docker-image` or published images on GHCR – the pre-built-image promise from Dec-11 belongs here.
 5. **Replay the failures live** – kill a pod, stop a node, bring it back and see that nothing moves (class discussion of Dec-18). Demo the delay of a node failure (about 5 minutes by default, see LEARNINGS ideas).
 6. **Rest of the deck** (slides 47–54, not shown): `kubectl`, deploying a Spring app with Postgres as YAML, the end-to-end request, trade-offs, resilience practices (probes, `PodDisruptionBudget`, `NetworkPolicy`). The deck is a colleague's; the PDF is in `share/2026-12-18/` once exported.
-7. **PVL** – [PVL.md](PVL.md): look at the spreadsheet, who has no team or topic; mark the first ones green (still not done). Said in class: PVL questions come by e-mail, "I'm going to look into them".
+7. **PVL** – [PVL.md](PVL.md): look at the spreadsheet, who has no team or topic; mark the first ones green (still not done). The first team (AI flashcards with Ollama and Jaeger) was marked as passed on Dec-18; the other PVLs are looked at "over the Christmas break" – promised. Said in class: PVL questions come by e-mail, "I'm going to look into them".
 8. **Wrap-up of the semester** in January – final session(s): exam format, review questions, a review of the Dec-04 and Dec-11 corrections.
 
 Still open from before: **test [tutorial 11](tutorials/11-metrics.md) in a fresh codespace** (Collector, Prometheus, Grafana – seven containers; section 7 never run) and `tutorials/scripts/docker-check.sh --restart`; [tutorial 08](tutorials/08-rolling-update.md) was not shown live; [tutorial 09](tutorials/09-state.md) is a draft on `shopping-api` and should move to `code/`; logs (Loki, tutorial 12) not built; tutorials 10 and 11 have no scripts; the CAP-for-real idea (LEARNINGS, Nov-20).
@@ -31,7 +31,7 @@ Not decided. What the class needs: a cluster that runs in a codespace (or on a l
 - [ ] Next session: `kubectl` and the API, set up an environment, show how to try it yourself, PVLs in parallel (Dec-18)
 - [ ] More pictures and live exercises for Kubernetes – asked for by a student (Dec-18)
 - [ ] Wrap-up of the semester in the new year; no session on Dec-25 (Dec-18)
-- [ ] Answer the e-mails about the PVL (Dec-18)
+- [ ] Answer the e-mails about the PVL; look over the other PVLs in the repositories during the break (Dec-18)
 - [ ] A load balancer in the OTel Compose file – "in a later version" (Dec-11)
 - [ ] A pre-built image for the frontend instead of only `build:` (Dec-11)
 - [ ] Look into AI integration as a PVL topic (Dec-04) – listed as an option in PVL.md, nothing shown yet

@@ -726,9 +726,13 @@ By the end of this lecture, students will be able to:
 
 ## 2026-Dec-18 Why Kubernetes: Borg, Orchestration, Cluster Architecture, Pods, Deployments and Services
 
-Recorded in Teams (the course moved from Zoom). Slides in the shared folder: the Kubernetes deck, shown in part 2. No new sketch – part 1 reused the whiteboard of the shopping-list system.
+The first quarter of an hour was recorded in Zoom (the PVL demo, `…_0-pvl-demo-ai-flashcards`); the rest in Teams (the course moved from Zoom). Slides in the shared folder: the Kubernetes deck, shown in part 2. No new sketch – part 1 reused the whiteboard of the shopping-list system.
 
 ### **Content Overview**
+
+**Before the session (Zoom): a PVL demo**
+   - One team presented its PVL live: a flashcard generator with a local LLM (Ollama), frontend and backend in Python, four services in one Compose file, tracing with Jaeger. The trace showed one call into the model taking about 40 s – a real use of observability. Marked as passed.
+   - Used as a reference for the other teams: a short architecture overview on the first page of the README (components, what they do, ports, how to run and configure), and images pushed to a registry next to `build:`. Written down in [PVL.md](PVL.md#a-student-example-2026-dec-18). The other PVLs are looked at over the break.
 
 **Where we are**
    - Covered so far: Docker, microservices, cloud infrastructure, observability, the theory of designing distributed systems (patterns, CAP, 12 factors). Today: the same design aspects, but built into a platform instead of built by hand.
