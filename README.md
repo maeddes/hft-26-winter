@@ -723,3 +723,103 @@ By the end of this lecture, students will be able to:
 11. Why do you see warnings if the agent sends metrics and logs to Jaeger? How do you stop them?
 12. A trace shows spans of the frontend and of the backend. How does the backend know which trace it belongs to?
 13. A trace has an error span. What can you find out from it, and what do you still need the logs for?
+
+## 2026-Dec-18 Why Kubernetes: Borg, Orchestration, Cluster Architecture, Pods, Deployments and Services
+
+Recorded in Teams (the course moved from Zoom). Slides in the shared folder: the Kubernetes deck, shown in part 2. No new sketch – part 1 reused the whiteboard of the shopping-list system.
+
+### **Content Overview**
+
+**Where we are**
+   - Covered so far: Docker, microservices, cloud infrastructure, observability, the theory of designing distributed systems (patterns, CAP, 12 factors). Today: the same design aspects, but built into a platform instead of built by hand.
+   - The hard part of Kubernetes is to see why it exists. If you do not see the problem, the solution looks like a pile of vocabulary – so the session starts with what we did with containers and where that stops.
+   - Poll in class: nobody had used Kubernetes, one person had heard of it.
+
+**What we did by hand, and where Docker stops**
+   - Containers run on a container runtime, built from three kernel features: chroot, cgroups and namespaces. Docker made them easy to use.
+   - What worked: portable images, several containers on a network, different runtimes side by side, scaling with Compose, a load balancer (Traefik) in front, a rolling update, observability.
+   - What we had to do ourselves: restart a broken instance, avoid port conflicts, put the load balancer in and configure it, replace a version without downtime, secure it. Without that, you are not only the application owner, you maintain a platform.
+   - The limit: the runtime, the file system and the network of a container belong to **one machine**. A container in Europe and one in the US cannot be part of the same runtime. Mission-critical software cannot depend on one machine.
+
+**Where Kubernetes comes from**
+   - Google had that problem first and ran its software in containers long before Docker – cgroups in the Linux kernel came from Google. Its internal cluster manager was **Borg** (2003). Anyone who used Gmail, Maps or Search has used containers.
+   - Docker (2013) triggered the container hype, and everyone then hit the same limit. Red Hat, Pivotal, Mesosphere and others started to build a "Docker for many machines" from scratch.
+   - Google released its own system as open source, rewritten from scratch, with the cloud market in mind: a vendor-neutral standard that was a counterweight to the early lead of AWS. Kubernetes 1.0 went to the CNCF in 2015.
+   - The name: Greek for helmsman or pilot – like the whale carrying containers, a ship metaphor. The internal project name was "Project Seven" (after Seven of Nine, the Borg who is a better Borg); the logo has seven spokes. Not an exam topic.
+   - Docker Swarm, Cloud Foundry and similar systems lost relevance. OpenShift threw away its own first scheduler and engine and rebuilt on Kubernetes.
+   - Kubernetes is a distributed container runtime across several machines with scaling, load balancing, failover, roll forward and roll back built in. The containers are the same as with Docker (OCI images). Two sides: operating the cluster, and running applications on it – we focus on the second.
+
+**Why orchestration? Declarative and desired state**
+   - What breaks without it: failure recovery, placement, service discovery (a DNS name can be given once), scaling, configuration drift, rolling updates.
+   - An orchestrator keeps things alive, places them, scales, routes traffic, rolls forward and back – and holds one **source of truth** instead of configuration in many places.
+   - **Imperative**: "start three containers" – once, with no control of the result. **Declarative**: "I wish three instances are running" – a persistent wish list (desired state), and a control loop compares it with reality, again and again. Compose with `restart` comes close, but not nearly as far.
+   - A container image is the entry ticket: nothing gets built during the deployment, the image has to be in a registry before.
+   - In the NIST model (no containers then) Kubernetes sits between IaaS and PaaS: the flexibility of the first, the simplicity of the second – partly marketing. It is not simple.
+
+**Cluster architecture**
+   - A **cluster** holds several container daemons together and makes them look like one. It has one kind of special node, the **control plane** ("the brain"; no application containers run there) and **worker nodes** ("do the work").
+   - Control plane: **API server** (the entrance, REST, everything goes through it), **etcd** (state, the wish list), **controller manager** (the watchdog: compares desired and observed state), **scheduler** (picks the node for a new pod).
+   - Worker node: **container runtime**, **kubelet** (receives instructions from the control plane, runs the workload), **kube-proxy** (network connectivity). As of the deck: the runtime is not Docker any more (containerd or CRI-O); images built with Docker still run.
+   - The loop in action: scale from 2 to 4 backends → desired state in etcd changes → the controller manager sees 2 ≠ 4 → the scheduler looks for room. If no node has room, the state stays unfulfilled and Kubernetes keeps trying – when something is scaled down or a node is added, it happens by itself. Take all nodes away: the wish list stays, and everything comes back when nodes return.
+   - Some control plane components run as containers themselves – Kubernetes uses its own mechanism for itself.
+
+**API objects – the vocabulary**
+   - **Pod**: the smallest unit of deployment and scheduling, usually one container. Several containers in a pod share network (`localhost`) and storage, and always run on the same node – for tightly coupled helpers (a proxy, a sidecar), not as a way to put frontend, backend and database together.
+   - Why not all three in one pod (answer from the class, extended): one failing part takes the unit with it; the pod scales as a whole – you would get as many databases as frontends, and distributed state again; it breaks the 12-factor idea of independent processes.
+   - Pods are mortal (disposability, factor IX): node failure, eviction, rolling update. You never deploy bare pods.
+   - **Deployment** (one per application component: frontend, backend, database) and **ReplicaSet** (created by the deployment; "three instances of this pod"). Only separate deployments can be scaled and updated individually. Replicas are spread over different nodes for failover.
+   - Everything is described in **YAML** (`kind: Deployment`, image, replicas) and handed to the cluster with `kubectl apply`; the CLI is `kubectl`. Declarative: you describe objects, not steps.
+   - **Service**: a pod IP lives only as long as the pod, so a frontend cannot rely on it. A service is a stable name (cluster DNS) and one address in front of a moving set of pods, and it load-balances – what we built with Traefik. Pods are found by **labels**: the service has a selector, and routes to all running pods with that label, even when they are scaled or rescheduled.
+   - Service types: **ClusterIP** (inside the cluster only – backend and database), **NodePort** (outside, via `<NodeIP>:<NodePort>`, when you control the nodes), **LoadBalancer** (a load balancer at the cloud provider, for managed clusters).
+   - **Job** and **CronJob**: tasks with an end (a database update, clearing a directory), once or recurring ("every day at 8, back up").
+   - **Namespace**: isolates groups of resources in a cluster; names are unique inside one. Not the Linux namespaces from the container lecture, but a similar idea. In trainings: one cluster, one namespace per participant.
+
+**Desired state – what happens when something fails**
+   - A pod crashes: the controller manager sees three desired, two observed, and the scheduler places a new one. The answer expected in the exam: replica set → desired state in etcd → controller manager notices the mismatch → scheduler picks a node → kubelet starts it.
+   - A node is lost: the same loop, with fewer nodes. Both pods end up on the remaining node. Kubernetes cannot restart or repair the node (it does not own the infrastructure); an operator or the cloud provider has to. With a managed cluster (AKS, EKS, GKE) the provider replaces the node.
+   - The lost node comes back: **nothing happens**. The desired state is fulfilled, so the controller manager does not act, and healthy workloads are not killed just to balance. A workaround: temporarily scale up (new pods go to the empty node), then down; or a job that triggers it. Nodes join and leave a cluster by configuration, not by themselves.
+   - Where the nodes run does not matter: hardware, VMs on one machine, VMs on several – as long as they share a network and the latency is acceptable.
+
+**Not covered yet**
+   - The rest of the deck (a Spring app with Postgres as deployment YAMLs, the end-to-end path of a request, trade-offs and resilience practices such as probes and `NetworkPolicy`) was not shown; the next session continues with `kubectl`, an environment and live work. Not in this session: ConfigMaps, Secrets, volumes, Ingress.
+
+### **Homework**
+
+- Read the Kubernetes slides once over the break, and try the review questions.
+
+---
+
+### **Learning Objectives**
+
+By the end of this lecture, students will be able to:
+- Explain what one machine limits in Docker, and why that matters for mission-critical systems.
+- Describe where Kubernetes comes from (Borg, open source, CNCF) and what an orchestrator adds over Compose and a hand-made load balancer.
+- Explain the difference between imperative and declarative, and what a desired state and a control loop are.
+- Name the components of the control plane and of a worker node, and what each does.
+- Walk through what happens when a pod or a node fails, and why nothing happens when the node comes back.
+- Explain pods, ReplicaSets, Deployments, Services (with labels and the three types), Jobs, CronJobs and Namespaces, and when to use which.
+- Explain why a database and a frontend do not belong into one pod, and when several containers in a pod make sense.
+
+---
+
+### **Student/Review Questions**
+
+1. Which three Linux features make a container? What does Docker add?
+2. Name five things you had to do by hand with Docker and Compose in this course that an orchestrator does for you.
+3. What limit of a single-machine container runtime made Google build Borg?
+4. What is the difference between an imperative and a declarative approach? Give an example from Docker and one from Kubernetes.
+5. What is a desired state, and who compares it with what?
+6. What do the API server, etcd, the controller manager and the scheduler do? Which of them stores state?
+7. What do kubelet, kube-proxy and the container runtime do on a worker node?
+8. Why does no application container run on the control plane? (And is that fully true?)
+9. You scale a deployment from 2 to 4 replicas, but the cluster is full. What happens, and what changes it?
+10. What is a pod? Why is "one container per pod" the best practice, and when are several containers in a pod justified?
+11. Why would you not run the frontend, the backend and the database in one pod? Give two reasons.
+12. What is the relation between a Deployment, a ReplicaSet and a pod? Why one deployment per application component?
+13. Why can you not rely on a pod's IP address? What does a Service give you instead, and how does it know which pods to send traffic to?
+14. When do you use ClusterIP, NodePort and LoadBalancer?
+15. What is the difference between a Job and a CronJob, and between a Kubernetes namespace and a Linux namespace?
+16. A pod crashes. Explain in Kubernetes terms what happens until a new one runs.
+17. A worker node fails. What happens to its pods, and who is responsible for the node itself?
+18. The failed node comes back. Does Kubernetes move pods back to it? Why not?
+19. Why does a Kubernetes deployment need the image to be in a registry beforehand, and why does `build:` from Compose not exist there?
